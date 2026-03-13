@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Exam Monitor</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600;800&display=swap");
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #0b0b13;
+        --surface: #13131f;
+        --border: #1e1e30;
+        --green: #00f5a0;
+        --cyan: #00d9f5;
+        --red: #ff4757;
+        --yellow: #ffd32a;
+        --text: #e8e8f2;
+        --muted: #50507a;
+        --r: 10px;
+      }
+
+      body {
+        width: 300px;
+        background: var(--bg);
+        font-family: "Syne", sans-serif;
+        color: var(--text);
+      }
+
+      /* ── Header ── */
+      .hdr {
+        padding: 15px 17px 11px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .hdr-icon {
+        width: 33px;
+        height: 33px;
+        background: linear-gradient(135deg, var(--green), var(--cyan));
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        flex-shrink: 0;
+      }
+
+      .hdr h1 {
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+      }
+      .hdr p {
+        font-size: 10px;
+        color: var(--muted);
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      /* ── Screens ── */
+      .body {
+        padding: 15px 17px;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+      }
+
+      .screen {
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .screen.show {
+        display: flex;
+        animation: fadein 0.25s ease;
+      }
+
+      @keyframes fadein {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      /* ── Fields ── */
+      .lbl {
+        font-size: 10px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-family: "JetBrains Mono", monospace;
+        margin-bottom: 4px;
+      }
+
+      input[type="text"] {
+        width: 100%;
+        padding: 10px 12px;
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: var(--r);
+        color: var(--text);
+        font-family: "Syne", sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+
+      input:focus {
+        border-color: var(--green);
+      }
+      input::placeholder {
+        color: var(--muted);
+        font-weight: 400;
+      }
+
+      /* ── Buttons ── */
+      .btn {
+        padding: 11px;
+        border: none;
+        border-radius: var(--r);
+        font-family: "Syne", sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: all 0.2s;
+      }
+
+      .btn-go {
+        background: linear-gradient(135deg, var(--green), var(--cyan));
+        color: #0b0b13;
+      }
+      .btn-go:hover {
+        filter: brightness(1.08);
+      }
+
+      .btn-end {
+        background: rgba(255, 71, 87, 0.1);
+        color: var(--red);
+        border: 1.5px solid rgba(255, 71, 87, 0.22);
+        font-size: 12px;
+        padding: 9px;
+      }
+      .btn-end:hover {
+        background: rgba(255, 71, 87, 0.2);
+      }
+
+      /* ── Cards ── */
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+        padding: 13px;
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 5px 0;
+      }
+      .row + .row {
+        border-top: 1px solid var(--border);
+      }
+
+      .row-k {
+        font-size: 10px;
+        color: var(--muted);
+        font-family: "JetBrains Mono", monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .row-v {
+        font-size: 12px;
+        font-weight: 700;
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      /* ── Status pills ── */
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 20px;
+        font-size: 10px;
+        font-weight: 700;
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      .pill-live {
+        background: rgba(0, 245, 160, 0.1);
+        color: var(--green);
+        border: 1px solid rgba(0, 245, 160, 0.22);
+      }
+      .pill-wait {
+        background: rgba(255, 211, 42, 0.1);
+        color: var(--yellow);
+        border: 1px solid rgba(255, 211, 42, 0.22);
+      }
+      .pill-offline {
+        background: rgba(255, 71, 87, 0.08);
+        color: var(--red);
+        border: 1px solid rgba(255, 71, 87, 0.2);
+      }
+
+      .dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+      }
+      .pill-live .dot {
+        background: var(--green);
+        animation: blink 1.4s infinite;
+      }
+      .pill-wait .dot {
+        background: var(--yellow);
+        animation: blink 2s infinite;
+      }
+      .pill-offline .dot {
+        background: var(--red);
+      }
+
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.3;
+        }
+      }
+
+      /* ── Timer ── */
+      .timer {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--green);
+        text-align: center;
+        letter-spacing: 0.1em;
+      }
+      .timer-sub {
+        font-size: 9px;
+        color: var(--muted);
+        text-align: center;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-top: 2px;
+      }
+
+      /* ── Waiting banner ── */
+      .waiting-box {
+        background: rgba(255, 211, 42, 0.06);
+        border: 1px solid rgba(255, 211, 42, 0.18);
+        border-radius: var(--r);
+        padding: 14px;
+        text-align: center;
+      }
+
+      .waiting-box .wi {
+        font-size: 24px;
+        margin-bottom: 6px;
+      }
+      .waiting-box .wt {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--yellow);
+      }
+      .waiting-box .ws {
+        font-size: 10px;
+        color: var(--muted);
+        margin-top: 4px;
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      .warn-row {
+        font-size: 11px;
+        color: var(--yellow);
+        font-family: "JetBrains Mono", monospace;
+        text-align: center;
+      }
+
+      #err {
+        color: var(--red);
+        font-size: 10px;
+        min-height: 14px;
+        font-family: "JetBrains Mono", monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="hdr">
+      <div class="hdr-icon">📡</div>
+      <div>
+        <h1>EXAM MONITOR</h1>
+        <p id="hdr-sub">Student session tracker</p>
+      </div>
+    </div>
+
+    <div class="body">
+      <!-- Screen A: Enter name -->
+      <div class="screen show" id="s-name">
+        <div>
+          <div class="lbl">Your Name</div>
+          <input
+            type="text"
+            id="inp-name"
+            placeholder="Enter your full name..."
+          />
+        </div>
+        <div id="err"></div>
+        <button class="btn btn-go" id="btn-start">▶ Join Session</button>
+      </div>
+
+      <!-- Screen B: Waiting for admin to launch test -->
+      <div class="screen" id="s-wait">
+        <div class="card">
+          <div class="row">
+            <span class="row-k">Name</span>
+            <span class="row-v" id="w-name">—</span>
+          </div>
+          <div class="row">
+            <span class="row-k">Status</span>
+            <span class="pill pill-wait"><span class="dot"></span>WAITING</span>
+          </div>
+        </div>
+        <div class="waiting-box">
+          <div class="wi">⏳</div>
+          <div class="wt">Waiting for test to start</div>
+          <div class="ws">Admin will launch the form shortly...</div>
+        </div>
+        <button class="btn btn-end" id="btn-leave-wait">✕ Leave</button>
+      </div>
+
+      <!-- Screen C: Test is live -->
+      <div class="screen" id="s-live">
+        <div class="card">
+          <div class="row">
+            <span class="row-k">Name</span>
+            <span class="row-v" id="l-name">—</span>
+          </div>
+          <div class="row">
+            <span class="row-k">Status</span>
+            <span class="pill pill-live"><span class="dot"></span>LIVE</span>
+          </div>
+        </div>
+
+        <div class="timer" id="timer">00:00:00</div>
+        <div class="timer-sub">Session Duration</div>
+
+        <div class="warn-row" id="warn-row">⚠ 0 warnings</div>
+
+        <button class="btn btn-end" id="btn-leave-live">✕ End Session</button>
+      </div>
+    </div>
+
+    <script>
+      const SERVER = "http://localhost:3000";
+      const $ = (id) => document.getElementById(id);
+
+      let sessionStart = null;
+      let timerInt = null;
+      let warnings = 0;
+
+      function pad(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      function startTimer() {
+        timerInt = setInterval(() => {
+          const s = Math.floor((Date.now() - sessionStart) / 1000);
+          $("timer").textContent = `${pad(Math.floor(s / 3600))}:${pad(
+            Math.floor((s % 3600) / 60)
+          )}:${pad(s % 60)}`;
+        }, 1000);
+      }
+
+      function stopTimer() {
+        clearInterval(timerInt);
+        $("timer").textContent = "00:00:00";
+      }
+
+      function show(id) {
+        ["s-name", "s-wait", "s-live"].forEach((s) => {
+          const el = $(s);
+          el.classList.remove("show");
+          el.style.display = "";
+        });
+        $(id).classList.add("show");
+      }
+
+      function updateWarn() {
+        $("warn-row").textContent = `⚠ ${warnings} warning${
+          warnings !== 1 ? "s" : ""
+        }`;
+      }
+
+      // ── Restore state on popup open ──────────────────────────────────────────
+      chrome.storage.local.get(
+        [
+          "exam_student_name",
+          "session_start",
+          "session_warnings",
+          "exam_state",
+        ],
+        (data) => {
+          if (!data.exam_student_name) {
+            show("s-name");
+            return;
+          }
+
+          const name = data.exam_student_name;
+          $("w-name").textContent = name;
+          $("l-name").textContent = name;
+          warnings = data.session_warnings || 0;
+          updateWarn();
+
+          const examActive = data.exam_state?.active;
+
+          if (examActive) {
+            show("s-live");
+            sessionStart = data.session_start || Date.now();
+            startTimer();
+          } else {
+            show("s-wait");
+          }
+        }
+      );
+
+      // ── Watch for exam state changes (admin launches/stops) ──────────────────
+      chrome.storage.onChanged.addListener((changes) => {
+        if (changes.exam_state) {
+          const newState = changes.exam_state.newValue;
+          chrome.storage.local.get(
+            "exam_student_name",
+            ({ exam_student_name }) => {
+              if (!exam_student_name) return;
+              $("w-name").textContent = exam_student_name;
+              $("l-name").textContent = exam_student_name;
+
+              if (newState?.active) {
+                sessionStart = Date.now();
+                chrome.storage.local.set({ session_start: sessionStart });
+                show("s-live");
+                stopTimer();
+                startTimer();
+              } else {
+                stopTimer();
+                show("s-wait");
+              }
+            }
+          );
+        }
+
+        if (changes.session_warnings) {
+          warnings = changes.session_warnings.newValue || 0;
+          updateWarn();
+        }
+      });
+
+      // ── Join session ─────────────────────────────────────────────────────────
+      $("btn-start").addEventListener("click", async () => {
+        const name = $("inp-name").value.trim();
+        if (!name) {
+          $("err").textContent = "Please enter your name.";
+          return;
+        }
+
+        $("btn-start").textContent = "Connecting...";
+        $("btn-start").disabled = true;
+
+        try {
+          await fetch(`${SERVER}/status`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, status: "enabled" }),
+          });
+
+          await chrome.storage.local.set({
+            exam_student_name: name,
+            session_start: Date.now(),
+            session_warnings: 0,
+          });
+
+          chrome.runtime.sendMessage({ type: "SET_NAME", name });
+
+          $("w-name").textContent = name;
+          $("l-name").textContent = name;
+
+          // Check if exam is already active
+          const res = await fetch(`${SERVER}/exam`);
+          const state = await res.json();
+          await chrome.storage.local.set({ exam_state: state });
+
+          if (state.active) {
+            sessionStart = Date.now();
+            startTimer();
+            show("s-live");
+            // Tell background to open the tab
+            chrome.runtime.sendMessage({
+              type: "OPEN_EXAM_TAB",
+              url: state.url,
+            });
+          } else {
+            show("s-wait");
+          }
+        } catch (e) {
+          $("err").textContent = "Cannot reach server. Is it running?";
+          $("btn-start").textContent = "▶ Join Session";
+          $("btn-start").disabled = false;
+        }
+      });
+
+      // ── Leave from waiting screen ────────────────────────────────────────────
+      $("btn-leave-wait").addEventListener("click", async () => {
+        const { exam_student_name: name } = await chrome.storage.local.get(
+          "exam_student_name"
+        );
+        if (name) {
+          await fetch(`${SERVER}/leave`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name }),
+          }).catch(() => {});
+        }
+        chrome.storage.local.remove([
+          "exam_student_name",
+          "session_start",
+          "session_warnings",
+          "exam_state",
+        ]);
+        show("s-name");
+      });
+
+      // ── Leave from live screen ───────────────────────────────────────────────
+      $("btn-leave-live").addEventListener("click", async () => {
+        const { exam_student_name: name } = await chrome.storage.local.get(
+          "exam_student_name"
+        );
+        if (name) {
+          await fetch(`${SERVER}/leave`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name }),
+          }).catch(() => {});
+        }
+        chrome.storage.local.remove([
+          "exam_student_name",
+          "session_start",
+          "session_warnings",
+          "exam_state",
+        ]);
+        stopTimer();
+        show("s-name");
+      });
+
+      $("inp-name").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") $("btn-start").click();
+      });
+    </script>
+  </body>
+</html>

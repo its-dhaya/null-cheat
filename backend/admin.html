@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Exam Monitor — Admin</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap");
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #07070f;
+        --surface: #0f0f1c;
+        --card: #131322;
+        --border: #1a1a2e;
+        --border2: #22223a;
+        --green: #00f5a0;
+        --cyan: #00d9f5;
+        --red: #ff4757;
+        --yellow: #ffd32a;
+        --purple: #a78bfa;
+        --text: #e8e8f5;
+        --muted: #40406a;
+        --muted2: #606090;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Syne", sans-serif;
+        min-height: 100vh;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background-image: linear-gradient(
+            rgba(0, 245, 160, 0.02) 1px,
+            transparent 1px
+          ),
+          linear-gradient(90deg, rgba(0, 245, 160, 0.02) 1px, transparent 1px);
+        background-size: 38px 38px;
+      }
+
+      .page {
+        position: relative;
+        z-index: 1;
+      }
+
+      /* ── Navbar ── */
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 36px;
+        background: rgba(7, 7, 15, 0.96);
+        border-bottom: 1px solid var(--border);
+        backdrop-filter: blur(16px);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+
+      .brand-icon {
+        width: 36px;
+        height: 36px;
+        background: linear-gradient(135deg, var(--green), var(--cyan));
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 17px;
+      }
+
+      .brand-name {
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+      }
+      .brand-name span {
+        background: linear-gradient(90deg, var(--green), var(--cyan));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      .brand-sub {
+        font-size: 9px;
+        color: var(--muted2);
+        font-family: "JetBrains Mono", monospace;
+        letter-spacing: 0.08em;
+      }
+
+      .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .live-chip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        background: rgba(0, 245, 160, 0.07);
+        border: 1px solid rgba(0, 245, 160, 0.18);
+        border-radius: 20px;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--green);
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      .live-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--green);
+        animation: livep 1.2s infinite;
+      }
+
+      @keyframes livep {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 rgba(0, 245, 160, 0.5);
+        }
+        50% {
+          box-shadow: 0 0 0 5px rgba(0, 245, 160, 0);
+        }
+      }
+
+      #sock-chip {
+        font-size: 10px;
+        font-family: "JetBrains Mono", monospace;
+        padding: 5px 11px;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        color: var(--muted2);
+        transition: all 0.3s;
+      }
+      #sock-chip.ok {
+        color: var(--green);
+        border-color: rgba(0, 245, 160, 0.22);
+        background: rgba(0, 245, 160, 0.06);
+      }
+      #sock-chip.err {
+        color: var(--red);
+        border-color: rgba(255, 71, 87, 0.22);
+        background: rgba(255, 71, 87, 0.06);
+      }
+
+      /* ── Launch Panel ── */
+      .launch-panel {
+        margin: 24px 36px 0;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 22px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .panel-title {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted2);
+        font-family: "JetBrains Mono", monospace;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .panel-title::before {
+        content: "";
+        width: 3px;
+        height: 13px;
+        background: linear-gradient(var(--green), var(--cyan));
+        border-radius: 3px;
+      }
+
+      .url-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .url-input {
+        flex: 1;
+        padding: 11px 14px;
+        background: var(--surface);
+        border: 1.5px solid var(--border2);
+        border-radius: 10px;
+        color: var(--text);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+
+      .url-input:focus {
+        border-color: var(--green);
+      }
+      .url-input::placeholder {
+        color: var(--muted);
+      }
+      .url-input:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .btn-launch {
+        padding: 11px 22px;
+        background: linear-gradient(135deg, var(--green), var(--cyan));
+        border: none;
+        border-radius: 10px;
+        font-family: "Syne", sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        color: #07070f;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: filter 0.2s, transform 0.15s;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .btn-launch:hover {
+        filter: brightness(1.08);
+        transform: translateY(-1px);
+      }
+      .btn-launch:active {
+        transform: translateY(0);
+      }
+      .btn-launch:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .btn-stop {
+        padding: 11px 22px;
+        background: rgba(255, 71, 87, 0.1);
+        border: 1.5px solid rgba(255, 71, 87, 0.25);
+        border-radius: 10px;
+        font-family: "Syne", sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--red);
+        cursor: pointer;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        transition: background 0.2s;
+      }
+
+      .btn-stop:hover {
+        background: rgba(255, 71, 87, 0.2);
+      }
+
+      /* Exam active status bar */
+      .exam-status-bar {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        padding: 11px 16px;
+        background: rgba(0, 245, 160, 0.06);
+        border: 1px solid rgba(0, 245, 160, 0.18);
+        border-radius: 10px;
+      }
+
+      .exam-status-bar.show {
+        display: flex;
+        animation: fadein 0.3s ease;
+      }
+
+      @keyframes fadein {
+        from {
+          opacity: 0;
+          transform: translateY(-4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .esb-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .esb-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--green);
+        animation: livep 1.2s infinite;
+      }
+      .esb-text {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--green);
+      }
+      .esb-url {
+        font-size: 10px;
+        font-family: "JetBrains Mono", monospace;
+        color: var(--muted2);
+        max-width: 360px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .esb-time {
+        font-size: 10px;
+        font-family: "JetBrains Mono", monospace;
+        color: var(--muted2);
+      }
+
+      /* ── Stats ── */
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 13px;
+        padding: 20px 36px;
+      }
+
+      .stat {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px 18px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .stat::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+      }
+
+      .st::after {
+        background: linear-gradient(90deg, var(--purple), transparent);
+      }
+      .sa::after {
+        background: linear-gradient(90deg, var(--green), transparent);
+      }
+      .sd::after {
+        background: linear-gradient(90deg, var(--red), transparent);
+      }
+      .sw::after {
+        background: linear-gradient(90deg, var(--yellow), transparent);
+      }
+
+      .stat-lbl {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted2);
+        font-family: "JetBrains Mono", monospace;
+        margin-bottom: 8px;
+      }
+      .stat-num {
+        font-size: 32px;
+        font-weight: 800;
+        line-height: 1;
+      }
+
+      .st .stat-num {
+        color: var(--purple);
+      }
+      .sa .stat-num {
+        color: var(--green);
+      }
+      .sd .stat-num {
+        color: var(--red);
+      }
+      .sw .stat-num {
+        color: var(--yellow);
+      }
+
+      /* ── Table ── */
+      .main {
+        padding: 0 36px 36px;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 13px;
+      }
+
+      .sec-lbl {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted2);
+        font-family: "JetBrains Mono", monospace;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .sec-lbl::before {
+        content: "";
+        width: 3px;
+        height: 12px;
+        background: linear-gradient(var(--green), var(--cyan));
+        border-radius: 3px;
+      }
+
+      .filters {
+        display: flex;
+        gap: 5px;
+      }
+
+      .fb {
+        padding: 5px 12px;
+        border-radius: 14px;
+        font-size: 10px;
+        font-weight: 700;
+        font-family: "JetBrains Mono", monospace;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--muted2);
+        transition: all 0.15s;
+      }
+
+      .fb.on {
+        background: var(--card);
+        color: var(--text);
+        border-color: var(--border2);
+      }
+      .fb[data-f="enabled"].on {
+        color: var(--green);
+        border-color: rgba(0, 245, 160, 0.28);
+        background: rgba(0, 245, 160, 0.07);
+      }
+      .fb[data-f="disabled"].on {
+        color: var(--red);
+        border-color: rgba(255, 71, 87, 0.28);
+        background: rgba(255, 71, 87, 0.07);
+      }
+
+      .tbox {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      thead tr {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+      }
+
+      th {
+        padding: 10px 17px;
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted2);
+        font-family: "JetBrains Mono", monospace;
+        font-weight: 600;
+        text-align: left;
+      }
+
+      tbody tr {
+        border-bottom: 1px solid var(--border);
+        transition: background 0.12s;
+        animation: rowin 0.25s ease;
+      }
+
+      @keyframes rowin {
+        from {
+          opacity: 0;
+          transform: translateX(-6px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      tbody tr:hover {
+        background: rgba(255, 255, 255, 0.02);
+      }
+      tbody tr:last-child {
+        border-bottom: none;
+      }
+
+      td {
+        padding: 12px 17px;
+        font-size: 13px;
+        vertical-align: middle;
+      }
+
+      .av {
+        width: 29px;
+        height: 29px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 800;
+        flex-shrink: 0;
+      }
+
+      .av-en {
+        background: rgba(0, 245, 160, 0.1);
+        color: var(--green);
+      }
+      .av-dis {
+        background: rgba(255, 71, 87, 0.08);
+        color: var(--red);
+      }
+
+      .nc {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-weight: 700;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 14px;
+        font-size: 10px;
+        font-weight: 700;
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      .b-en {
+        background: rgba(0, 245, 160, 0.08);
+        color: var(--green);
+        border: 1px solid rgba(0, 245, 160, 0.2);
+      }
+      .b-dis {
+        background: rgba(255, 71, 87, 0.07);
+        color: var(--red);
+        border: 1px solid rgba(255, 71, 87, 0.18);
+      }
+
+      .bdot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+      }
+      .b-en .bdot {
+        background: var(--green);
+        animation: livep 1.4s infinite;
+      }
+      .b-dis .bdot {
+        background: var(--red);
+      }
+
+      .mono {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        color: var(--muted2);
+      }
+
+      .wnum {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .w0 {
+        color: var(--muted2);
+      }
+      .wlo {
+        color: var(--yellow);
+      }
+      .whi {
+        color: var(--red);
+      }
+
+      .wsub {
+        font-size: 9px;
+        color: var(--muted);
+        font-family: "JetBrains Mono", monospace;
+        margin-top: 2px;
+      }
+
+      .empty {
+        padding: 50px 20px;
+        text-align: center;
+        color: var(--muted2);
+      }
+      .empty .ei {
+        font-size: 34px;
+        margin-bottom: 10px;
+      }
+      .empty .et {
+        font-size: 13px;
+      }
+      .empty .es {
+        font-size: 10px;
+        font-family: "JetBrains Mono", monospace;
+        margin-top: 5px;
+      }
+
+      @media (max-width: 860px) {
+        nav,
+        .launch-panel,
+        .stats,
+        .main {
+          padding-left: 14px;
+          padding-right: 14px;
+        }
+        .launch-panel {
+          margin-left: 14px;
+          margin-right: 14px;
+        }
+        .stats {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .hide-sm {
+          display: none;
+        }
+        .url-row {
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <!-- Navbar -->
+      <nav>
+        <div class="brand">
+          <div class="brand-icon">📡</div>
+          <div>
+            <div class="brand-name">EXAM <span>MONITOR</span></div>
+            <div class="brand-sub">ADMIN · REALTIME DASHBOARD</div>
+          </div>
+        </div>
+        <div class="nav-right">
+          <div class="live-chip">
+            <div class="live-dot"></div>
+            LIVE
+          </div>
+          <div id="sock-chip">⬤ connecting...</div>
+        </div>
+      </nav>
+
+      <!-- Launch Panel -->
+      <div class="launch-panel">
+        <div class="panel-title">Launch Exam</div>
+
+        <div class="url-row">
+          <input
+            class="url-input"
+            id="form-url"
+            type="text"
+            placeholder="Paste Google Form link here… https://docs.google.com/forms/..."
+          />
+          <button class="btn-launch" id="btn-launch">🚀 Launch Test</button>
+          <button class="btn-stop" id="btn-stop" style="display: none">
+            ⏹ Stop Test
+          </button>
+        </div>
+
+        <!-- Active exam status bar -->
+        <div class="exam-status-bar" id="exam-bar">
+          <div class="esb-left">
+            <div class="esb-dot"></div>
+            <div class="esb-text">TEST IN PROGRESS</div>
+            <div class="esb-url" id="bar-url">—</div>
+          </div>
+          <div class="esb-time" id="bar-time">—</div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats">
+        <div class="stat st">
+          <div class="stat-lbl">Total Students</div>
+          <div class="stat-num" id="s-total">0</div>
+        </div>
+        <div class="stat sa">
+          <div class="stat-lbl">Enabled Now</div>
+          <div class="stat-num" id="s-en">0</div>
+        </div>
+        <div class="stat sd">
+          <div class="stat-lbl">Disabled</div>
+          <div class="stat-num" id="s-dis">0</div>
+        </div>
+        <div class="stat sw">
+          <div class="stat-lbl">Total Warnings</div>
+          <div class="stat-num" id="s-warn">0</div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="main">
+        <div class="toolbar">
+          <div class="sec-lbl">Student Sessions</div>
+          <div class="filters">
+            <button class="fb on" data-f="all">All</button>
+            <button class="fb" data-f="enabled">Enabled</button>
+            <button class="fb" data-f="disabled">Disabled</button>
+          </div>
+        </div>
+
+        <div class="tbox">
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Status</th>
+                <th class="hide-sm">Joined</th>
+                <th class="hide-sm">Last Seen</th>
+                <th>Warnings</th>
+              </tr>
+            </thead>
+            <tbody id="tbody">
+              <tr>
+                <td colspan="5">
+                  <div class="empty">
+                    <div class="ei">👥</div>
+                    <div class="et">No students yet</div>
+                    <div class="es">Waiting for extension activity...</div>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <!-- .page -->
+
+    <script>
+      let students = [];
+      let examActive = false;
+      let examUrl = "";
+      let examLaunchedAt = null;
+      let filter = "all";
+      let clockInt = null;
+
+      // ── Socket.io ──────────────────────────────────────────────────────────────
+      const socket = io({ query: { type: "admin" } });
+
+      socket.on("connect", () => {
+        document.getElementById("sock-chip").textContent = "⬤ connected";
+        document.getElementById("sock-chip").className = "ok";
+      });
+
+      socket.on("disconnect", () => {
+        document.getElementById("sock-chip").textContent = "⬤ disconnected";
+        document.getElementById("sock-chip").className = "err";
+      });
+
+      socket.on("students_update", (data) => {
+        students = data;
+        renderTable();
+        renderStats();
+      });
+
+      socket.on("exam_state", (state) => {
+        examActive = state.active;
+        examUrl = state.url || "";
+        examLaunchedAt = state.launchedAt;
+        updateExamUI();
+      });
+
+      // ── Launch / Stop ──────────────────────────────────────────────────────────
+      document
+        .getElementById("btn-launch")
+        .addEventListener("click", async () => {
+          const url = document.getElementById("form-url").value.trim();
+          if (!url || !url.startsWith("http")) {
+            alert("Please paste a valid URL starting with https://");
+            return;
+          }
+
+          const btn = document.getElementById("btn-launch");
+          btn.textContent = "Launching...";
+          btn.disabled = true;
+
+          try {
+            const res = await fetch("/admin/launch", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ url }),
+            });
+            if (!res.ok) throw new Error();
+          } catch {
+            alert("Failed to launch. Is the server running?");
+            btn.textContent = "🚀 Launch Test";
+            btn.disabled = false;
+          }
+        });
+
+      document
+        .getElementById("btn-stop")
+        .addEventListener("click", async () => {
+          if (
+            !confirm(
+              "Stop the test? This will close the exam tab for all students."
+            )
+          )
+            return;
+
+          await fetch("/admin/stop", { method: "POST" }).catch(() => {});
+        });
+
+      // ── Exam UI state ──────────────────────────────────────────────────────────
+      function updateExamUI() {
+        const launchBtn = document.getElementById("btn-launch");
+        const stopBtn = document.getElementById("btn-stop");
+        const bar = document.getElementById("exam-bar");
+        const urlInput = document.getElementById("form-url");
+
+        if (examActive) {
+          launchBtn.style.display = "none";
+          stopBtn.style.display = "flex";
+          urlInput.value = examUrl;
+          urlInput.disabled = true;
+          bar.classList.add("show");
+          document.getElementById("bar-url").textContent = examUrl;
+          startExamClock();
+        } else {
+          launchBtn.style.display = "flex";
+          launchBtn.textContent = "🚀 Launch Test";
+          launchBtn.disabled = false;
+          stopBtn.style.display = "none";
+          urlInput.disabled = false;
+          bar.classList.remove("show");
+          stopExamClock();
+        }
+      }
+
+      function startExamClock() {
+        stopExamClock();
+        clockInt = setInterval(() => {
+          if (!examLaunchedAt) return;
+          const s = Math.floor((Date.now() - new Date(examLaunchedAt)) / 1000);
+          const h = Math.floor(s / 3600);
+          const m = Math.floor((s % 3600) / 60);
+          const sec = s % 60;
+          const pad = (n) => String(n).padStart(2, "0");
+          document.getElementById("bar-time").textContent = `Running ${
+            h > 0 ? h + "h " : ""
+          }${pad(m)}m ${pad(sec)}s`;
+        }, 1000);
+      }
+
+      function stopExamClock() {
+        clearInterval(clockInt);
+        document.getElementById("bar-time").textContent = "";
+      }
+
+      // ── Filters ────────────────────────────────────────────────────────────────
+      document.querySelectorAll(".fb").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document
+            .querySelectorAll(".fb")
+            .forEach((b) => b.classList.remove("on"));
+          btn.classList.add("on");
+          filter = btn.dataset.f;
+          renderTable();
+        });
+      });
+
+      // ── Stats ──────────────────────────────────────────────────────────────────
+      function renderStats() {
+        const en = students.filter((s) => s.status === "enabled").length;
+        const dis = students.filter((s) => s.status !== "enabled").length;
+        const warn = students.reduce(
+          (a, s) => a + (s.warnings?.length || 0),
+          0
+        );
+
+        document.getElementById("s-total").textContent = students.length;
+        document.getElementById("s-en").textContent = en;
+        document.getElementById("s-dis").textContent = dis;
+        document.getElementById("s-warn").textContent = warn;
+      }
+
+      // ── Table ──────────────────────────────────────────────────────────────────
+      function renderTable() {
+        const filtered =
+          filter === "all"
+            ? students
+            : filter === "enabled"
+            ? students.filter((s) => s.status === "enabled")
+            : students.filter((s) => s.status !== "enabled");
+
+        const sorted = [...filtered].sort((a, b) => {
+          if (a.status === "enabled" && b.status !== "enabled") return -1;
+          if (a.status !== "enabled" && b.status === "enabled") return 1;
+          return new Date(b.joinedAt) - new Date(a.joinedAt);
+        });
+
+        const tbody = document.getElementById("tbody");
+
+        if (sorted.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5">
+        <div class="empty"><div class="ei">📭</div>
+        <div class="et">No ${
+          filter !== "all" ? filter + " " : ""
+        }students yet</div>
+        <div class="es">Waiting for extension activity…</div></div>
+      </td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = sorted
+          .map((s) => {
+            const en = s.status === "enabled";
+            const ini = s.name
+              .split(" ")
+              .map((w) => w[0])
+              .join("")
+              .toUpperCase()
+              .slice(0, 2);
+            const wc = s.warnings?.length || 0;
+            const wcls = wc === 0 ? "w0" : wc < 3 ? "wlo" : "whi";
+            const recent = (s.warnings || [])
+              .slice(-2)
+              .map((w) => w.type.replace("_", " "))
+              .join(", ");
+
+            return `<tr>
+        <td><div class="nc">
+          <div class="av ${en ? "av-en" : "av-dis"}">${esc(ini)}</div>
+          ${esc(s.name)}
+        </div></td>
+        <td><div class="badge ${en ? "b-en" : "b-dis"}">
+          <span class="bdot"></span>${en ? "ENABLED" : "DISABLED"}
+        </div></td>
+        <td class="mono hide-sm">${fmt(s.joinedAt)}</td>
+        <td class="mono hide-sm">${ago(s.lastSeen)}</td>
+        <td>
+          <div class="wnum ${wcls}">⚠ ${wc}</div>
+          ${recent ? `<div class="wsub">${esc(recent)}</div>` : ""}
+        </td>
+      </tr>`;
+          })
+          .join("");
+      }
+
+      // ── Helpers ────────────────────────────────────────────────────────────────
+      function esc(s) {
+        return String(s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function fmt(iso) {
+        if (!iso) return "—";
+        return new Date(iso).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+      }
+
+      function ago(iso) {
+        if (!iso) return "—";
+        const s = Math.floor((Date.now() - new Date(iso)) / 1000);
+        if (s < 60) return `${s}s ago`;
+        if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+        return `${Math.floor(s / 3600)}h ago`;
+      }
+
+      // Refresh "last seen" column every 5s
+      setInterval(() => {
+        if (students.length) renderTable();
+      }, 5000);
+    </script>
+  </body>
+</html>

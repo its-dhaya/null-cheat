@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Exam Monitor",
+  "version": "1.0",
+  "description": "Monitor exam activity",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*/*"],
+      "js": ["content.js"]
+    }
+  ]
+}
